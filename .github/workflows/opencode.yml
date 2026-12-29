@@ -63,7 +63,7 @@ jobs:
           EOF
           )
 
-          opencode run --auto --model opencode/mimo-v2.6-flash-free "$PROMPT" > /tmp/agent_reply.md
+          opencode run --auto --model opencode/deepseek-v4.1-flash-free "$PROMPT" > /tmp/agent_reply.md
 
           printf "\n\n---\n*[View workflow run](%s)*\n" "$RUN_URL" >> /tmp/agent_reply.md
           gh issue comment "$ISSUE_NUMBER" --body-file /tmp/agent_reply.md
