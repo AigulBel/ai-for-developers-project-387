@@ -1,24 +1,51 @@
 # Календарь звонков
 
-
 [![hexlet-check](https://github.com/AigulBel/ai-for-developers-project-387/actions/workflows/hexlet-check.yml/badge.svg)](https://github.com/AigulBel/ai-for-developers-project-387/actions)
 
-Разработайте совместно с ИИ сервис для бронирования календаря
+Сервис бронирования встреч, развиваемый с помощью ИИ-агентов и автоматизации в GitHub.
 
-Учебный проект Хекслета: https://ru.hexlet.io/programs/ai-for-developers
+Учебный проект Хекслета: https://ru.hexlet.io/programs/ai-for-developers  
 Как это должно работать: https://files.hexlet.app/a/2ipc5m
 
-## Демо
+## Демо и запуск
 
-Приложение запущено из Docker-образа и доступно по публичной ссылке: https://either-thehun-study-invite.trycloudflare.com
+Временный туннель из предыдущего проекта (`trycloudflare.com`) остановлен, поэтому приложение можно запустить локально одной из двух команд ниже.
+
+### Вариант 1. Запуск в Docker (самый быстрый)
+
+Контейнер включает собранный фронтенд, бэкенд и встроенный PostgreSQL:
+
+```bash
+docker build -t call-calendar .
+docker run --rm -p 8080:8080 call-calendar
+```
+
+После запуска приложение доступно по адресу: http://localhost:8080 (админ-панель — http://localhost:8080/admin/event-types).
+
+### Вариант 2. Запуск для разработки через `mise`
+
+Версии инструментов закреплены в `mise.toml` и `mise.lock`:
+
+```bash
+mise install
+mise run setup
+mise daemons start
+mise run check
+```
+
+После запуска доступны:
+- UI: http://localhost:5173
+- API: http://localhost:8080/api (healthcheck — `/api/health`)
+- PostgreSQL: `127.0.0.1:55432`, база `calendar`
 
 ## Стек
 
-- Разное
+- **Backend:** Go, PostgreSQL
+- **Frontend:** React, TypeScript, Mantine, Vite
+- **API-контракт:** TypeSpec → OpenAPI, TypeScript SDK, Go-интерфейс
+- **Инструменты и автоматизация:** `mise`, `hk`, Docker, GitHub Actions, OpenCode
 
 ## Установка
-
-<!-- Опишите установку: клонирование, зависимости, переменные окружения -->
 
 ```bash
 git clone https://github.com/AigulBel/ai-for-developers-project-387.git
