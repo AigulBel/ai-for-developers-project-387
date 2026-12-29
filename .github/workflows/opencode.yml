@@ -37,7 +37,7 @@ jobs:
 
       - name: Install OpenCode CLI
         run: |
-          curl -fsSL https://opencode.ai/install | bash
+          curl -fsSL https://opencode.ai | bash
           echo "$HOME/.opencode/bin" >> $GITHUB_PATH
 
       - name: Configure GitHub Models provider
@@ -51,11 +51,11 @@ jobs:
                 "npm": "@ai-sdk/openai-compatible",
                 "name": "GitHub Models",
                 "options": {
-                  "baseURL": "https://azure.com",
+                  "baseURL": "https://github.ai",
                   "apiKey": "{env:AGENT_GITHUB_TOKEN}"
                 },
                 "models": {
-                  "gpt-4.1": {
+                  "openai/gpt-4.1": {
                     "name": "GPT-4.1"
                   }
                 }
@@ -74,7 +74,7 @@ jobs:
           COMMENT_BODY: ${{ github.event.comment.body }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
-          PROMPT=$(cat << 'EOF'
+          PROMPT=$(cat << EOF
           Ты — AI-агент разработки репозитория. Прочитай инструкции в AGENTS.md, GLOSSARY.md и docs/agents/.
           Выполни запрос пользователя из комментария к задаче GitHub Issue.
 
@@ -90,7 +90,7 @@ jobs:
           EOF
           )
 
-          opencode run --auto --model github-models/gpt-4.1 "$PROMPT" > /tmp/agent_reply.md
+          opencode run --auto --model github-models/openai/gpt-4.1 "$PROMPT" > /tmp/agent_reply.md
 
           printf "\n\n---\n*[View workflow run](%s)*\n" "$RUN_URL" >> /tmp/agent_reply.md
           gh issue comment "$ISSUE_NUMBER" --body-file /tmp/agent_reply.md
