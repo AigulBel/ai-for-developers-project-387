@@ -135,3 +135,11 @@ mise run check
 - **Как вызвать:** оставьте комментарий в Issue или Pull Request, начинающийся с `/oc` или `/opencode` (например, `/oc explain this issue`).
 - **Модель и авторизация:** используется бесплатный провайдер GitHub Models (`github-models/gpt-4.1`) и fine-grained токен в секрете `AGENT_GITHUB_TOKEN`.
 - **Безопасность и ограничения:** запуск разрешён только для `OWNER`, `MEMBER` и `COLLABORATOR` (боты игнорируются), установлен `timeout-minutes: 15` и очередь `concurrency` по номеру задачи.
+
+#### Автотриаж входящих обращений (`.github/workflows/issue-triage.yml`)
+
+- **Триггер:** автоматически срабатывает при создании нового Issue (`issues: [opened]`).
+- **Фильтры и пропуск готовых тикетов:** запускается только для авторов со статусом `OWNER`, `MEMBER`, `COLLABORATOR` (игнорируя ботов) и пропускает задачи, у которых уже есть метки или маркеры готовых тикетов из `to-tickets` (`Depends on`, `Blocked by`, `Бэкенд:`, `Фронт:`, `Тесты, генерация`).
+- **Права и ограничения:** `contents: read`, `issues: write`, `pull-requests: write`, `timeout-minutes: 15`, очередь `concurrency` по номеру задачи (`cancel-in-progress: false`).
+- **Результат работы:** ставит подходящую метку (`enhancement`, `bug` и др.) и оставляет комментарий с первичным анализом и уточняющими вопросами.
+

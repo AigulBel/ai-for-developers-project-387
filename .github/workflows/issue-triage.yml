@@ -1,0 +1,68 @@
+name: issue-triage
+
+on:
+  issues:
+    types: [opened]
+
+permissions:
+  contents: read
+  issues: write
+  pull-requests: write
+
+concurrency:
+  group: triage-${{ github.event.issue.number }}
+  cancel-in-progress: false
+
+jobs:
+  triage:
+    timeout-minutes: 15
+    if: |
+      github.actor != 'github-actions[bot]' &&
+      contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.issue.author_association) &&
+      length(github.event.issue.labels) == 0 &&
+      !contains(github.event.issue.title, 'Бэкенд:') &&
+      !contains(github.event.issue.title, 'Фронт:') &&
+      !contains(github.event.issue.title, 'Тесты, генерация') &&
+      !contains(github.event.issue.body, 'Depends on') &&
+      !contains(github.event.issue.body, 'Blocked by')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          token: ${{ secrets.AGENT_GITHUB_TOKEN }}
+          fetch-depth: 0
+
+      - name: Install OpenCode CLI
+        run: |
+          npm install -g @opencode/cli
+
+      - name: Run Triage Agent
+        env:
+          GH_TOKEN: ${{ secrets.AGENT_GITHUB_TOKEN }}
+          ISSUE_NUMBER: ${{ github.event.issue.number }}
+          ISSUE_TITLE: ${{ github.event.issue.title }}
+          ISSUE_BODY: ${{ github.event.issue.body }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          PROMPT=$(cat << EOF
+          Ты — AI-агент первичного триажа входящих обращений в репозитории.
+          Прочитай инструкции в AGENTS.md, GLOSSARY.md и docs/agents/.
+
+          Проанализируй новое обращение:
+          Номер задачи: #$ISSUE_NUMBER
+          Заголовок: $ISSUE_TITLE
+          Описание:
+          $ISSUE_BODY
+
+          Выполни триаж:
+          1. Определи тип обращения (фича, баг или вопрос) и проверь, достаточно ли деталей для составления спецификации.
+          2. Назначь подходящую метку (например, enhancement, bug или question; при необходимости создай метку через gh label create, если её ещё нет) через gh issue edit $ISSUE_NUMBER --add-label "...".
+          3. Сформируй краткий структурированный комментарий на русском языке (Markdown): резюме запроса, затронутые слои проекта и 2–4 уточняющих вопроса для согласования ожидаемого поведения. Код не меняй.
+          EOF
+          )
+
+          opencode run --auto --model opencode/mimo-v2.6-flash-free "$PROMPT" > /tmp/triage_reply.md
+
+          printf "\n\n---\n*[View triage run](%s)*\n" "$RUN_URL" >> /tmp/triage_reply.md
+          gh issue comment "$ISSUE_NUMBER" --body-file /tmp/triage_reply.md
