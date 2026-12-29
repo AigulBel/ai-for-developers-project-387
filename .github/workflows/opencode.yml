@@ -1,0 +1,63 @@
+name: opencode
+
+on:
+  issue_comment:
+    types: [created]
+
+permissions:
+  contents: write
+  issues: write
+  pull-requests: write
+  models: read
+
+concurrency:
+  group: opencode-${{ github.event.issue.number }}
+  cancel-in-progress: false
+
+jobs:
+  opencode:
+    timeout-minutes: 15
+    if: |
+      github.actor != 'github-actions[bot]' &&
+      contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.comment.author_association) &&
+      (startsWith(github.event.comment.body, '/oc') || startsWith(github.event.comment.body, '/opencode'))
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          token: ${{ secrets.AGENT_GITHUB_TOKEN }}
+          fetch-depth: 0
+
+      - name: Configure GitHub Models provider
+        run: |
+          mkdir -p ~/.config/opencode
+          cat << 'EOF' > ~/.config/opencode/opencode.json
+          {
+            "$schema": "https://opencode.ai",
+            "provider": {
+              "github-models": {
+                "npm": "@ai-sdk/openai-compatible",
+                "name": "GitHub Models",
+                "options": {
+                  "baseURL": "https://azure.com",
+                  "apiKey": "{env:AGENT_GITHUB_TOKEN}"
+                },
+                "models": {
+                  "gpt-4.1": {
+                    "name": "GPT-4.1"
+                  }
+                }
+              }
+            }
+          }
+          EOF
+
+      - name: Run OpenCode
+        uses: anomalyco/opencode/github@latest
+        env:
+          AGENT_GITHUB_TOKEN: ${{ secrets.AGENT_GITHUB_TOKEN }}
+          GITHUB_TOKEN: ${{ secrets.AGENT_GITHUB_TOKEN }}
+        with:
+          model: github-models/gpt-4.1
+          use_github_token: true
