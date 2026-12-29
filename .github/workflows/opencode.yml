@@ -56,7 +56,10 @@ jobs:
                 },
                 "models": {
                   "openai/gpt-4.1": {
-                    "name": "GPT-4.1"
+                    "name": "GPT-4.1",
+                    "options": {
+                      "stream": false
+                    }
                   }
                 }
               }
