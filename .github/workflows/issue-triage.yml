@@ -63,7 +63,7 @@ jobs:
           EOF
           )
 
-          opencode run --auto --model mistral/devstral-small-latest "$PROMPT" > /tmp/triage_reply.md
+          opencode run --auto --model mistral/mistral-small-latest "$PROMPT" > /tmp/triage_reply.md
 
           printf "\n\n---\n*[View triage run](%s)*\n" "$RUN_URL" >> /tmp/triage_reply.md
           gh issue comment "$ISSUE_NUMBER" --body-file /tmp/triage_reply.md
