@@ -19,7 +19,7 @@ jobs:
     if: |
       github.actor != 'github-actions[bot]' &&
       contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.issue.author_association) &&
-      length(github.event.issue.labels) == 0 &&
+      join(github.event.issue.labels.*.name, '') == '' &&
       !contains(github.event.issue.title, 'Бэкенд:') &&
       !contains(github.event.issue.title, 'Фронт:') &&
       !contains(github.event.issue.title, 'Тесты, генерация') &&
