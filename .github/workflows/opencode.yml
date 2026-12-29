@@ -37,21 +37,21 @@ jobs:
 
       - name: Install OpenCode CLI
         run: |
-          curl -fsSL https://opencode.ai | bash
-          echo "$HOME/.opencode/bin" >> $GITHUB_PATH
+          npm install -g @opencode/cli
 
       - name: Configure GitHub Models provider
         run: |
           mkdir -p ~/.config/opencode
-          cat << 'EOF' > ~/.config/opencode/opencode.json
+          HOST="models.github.ai"
+          ENDPOINT="https://${HOST}/inference"
+          cat << EOF > ~/.config/opencode/opencode.json
           {
-            "$schema": "https://opencode.ai",
             "provider": {
               "github-models": {
                 "npm": "@ai-sdk/openai-compatible",
                 "name": "GitHub Models",
                 "options": {
-                  "baseURL": "https://github.ai",
+                  "baseURL": "$ENDPOINT",
                   "apiKey": "{env:AGENT_GITHUB_TOKEN}"
                 },
                 "models": {
