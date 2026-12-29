@@ -8,7 +8,6 @@ permissions:
   contents: write
   issues: write
   pull-requests: write
-  models: read
 
 concurrency:
   group: opencode-${{ github.event.issue.number }}
@@ -39,7 +38,7 @@ jobs:
         run: |
           npm install -g @opencode/cli
 
-            - name: Run OpenCode and reply to Issue
+      - name: Run OpenCode and reply to Issue
         env:
           GH_TOKEN: ${{ secrets.AGENT_GITHUB_TOKEN }}
           ISSUE_NUMBER: ${{ github.event.issue.number }}
