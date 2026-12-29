@@ -18,11 +18,14 @@ RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/app .
 
 # Stage 3: runtime image
 FROM alpine:3.22
-RUN apk add --no-cache ca-certificates tzdata \
+RUN apk add --no-cache ca-certificates tzdata postgresql postgresql-contrib \
     && adduser -D -u 10001 app
 WORKDIR /app
 COPY --from=backend /out/app /app/app
+COPY scripts/docker-entrypoint.sh /app/docker-entrypoint.sh
+RUN chmod +x /app/docker-entrypoint.sh
 ENV PORT=8080
 EXPOSE 8080
 USER app
-CMD ["/app/app"]
+CMD ["/app/docker-entrypoint.sh"]
+
