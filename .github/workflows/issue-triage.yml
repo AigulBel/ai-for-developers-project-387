@@ -62,7 +62,7 @@ jobs:
           EOF
           )
 
-          opencode run --auto --model opencode/deepseek-v4.1-flash-free "$PROMPT" > /tmp/triage_reply.md
+          opencode run --auto --model opencode/iceman-free "$PROMPT" > /tmp/triage_reply.md
 
           printf "\n\n---\n*[View triage run](%s)*\n" "$RUN_URL" >> /tmp/triage_reply.md
           gh issue comment "$ISSUE_NUMBER" --body-file /tmp/triage_reply.md
