@@ -47,7 +47,6 @@ jobs:
           COMMENT_BODY: ${{ github.event.comment.body }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
-          opencode models
           PROMPT=$(cat << EOF
           Ты — AI-агент разработки репозитория. Прочитай инструкции в AGENTS.md, GLOSSARY.md и docs/agents/.
           Выполни запрос пользователя из комментария к задаче GitHub Issue.
