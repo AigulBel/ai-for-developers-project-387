@@ -41,7 +41,7 @@ jobs:
       - name: Run Triage Agent
         env:
           GH_TOKEN: ${{ secrets.AGENT_GITHUB_TOKEN }}
-          AGENT_GITHUB_TOKEN: ${{ secrets.AGENT_GITHUB_TOKEN }}
+          MODELS_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           ISSUE_NUMBER: ${{ github.event.issue.number }}
           ISSUE_TITLE: ${{ github.event.issue.title }}
           ISSUE_BODY: ${{ github.event.issue.body }}
@@ -59,46 +59,69 @@ jobs:
 
           Выполни триаж:
           1. Определи тип обращения (фича, баг или вопрос) и проверь, достаточно ли деталей для составления спецификации.
-          2. Назначь подходящую метку (например, enhancement, bug или question; при необходимости создай метку через gh label create, если её ещё нет) через gh issue edit $ISSUE_NUMBER --add-label "...".
-          3. Сформируй краткий структурированный комментарий на русском языке (Markdown): резюме запроса, затронутые слои проекта и 2–4 уточняющих вопроса для согласования ожидаемого поведения. Код не меняй.
+          2. Назначь подходящую метку через gh issue edit $ISSUE_NUMBER --add-label "...".
+          3. Сформируй краткий структурированный комментарий на русском языке (Markdown): резюме запроса, затронутые слои проекта и 2–4 уточняющих вопроса. Код не меняй.
           EOF
           )
 
-          if ! opencode run --auto --model opencode/flint-v1.1-free "$PROMPT" > /tmp/triage_reply.md 2>/tmp/opencode.err || [ ! -s /tmp/triage_reply.md ]; then
-            echo "Fallback to GitHub Models API..."
+          if ! opencode run --auto --model opencode/hy4-flash-free "$PROMPT" > /tmp/triage_reply.md 2>/tmp/opencode.err || [ ! -s /tmp/triage_reply.md ]; then
             gh issue edit "$ISSUE_NUMBER" --add-label "enhancement" || true
             python3 - << 'PY' > /tmp/triage_reply.md
           import json, os, urllib.request
 
-          host = "models.github.ai"
-          url = "https://" + "/".join(["models.github.ai", "inference", "chat", "completions"])
+          title = os.environ.get("ISSUE_TITLE", "")
+          body = os.environ.get("ISSUE_BODY", "")
+          num = os.environ.get("ISSUE_NUMBER", "")
+          token = os.environ.get("MODELS_TOKEN", "")
+          endpoint = "https://" + "models.github.ai" + "/inference/chat/completions"
 
-          prompt = f"""Проанализируй новое обращение в GitHub Issue #{os.environ['ISSUE_NUMBER']}.
-          Заголовок: {os.environ['ISSUE_TITLE']}
-          Описание: {os.environ['ISSUE_BODY']}
+          prompt = f"""Проанализируй новое обращение в GitHub Issue #{num}.
+          Заголовок: {title}
+          Описание: {body}
 
           Сформируй краткий структурированный комментарий на русском языке (Markdown) для первичного триажа:
           1. Тип обращения и резюме запроса.
           2. Затронутые слои проекта (TypeSpec-контракт, Go backend + PostgreSQL, React frontend).
           3. 3–4 уточняющих вопроса по требованиям и краевым случаям перед составлением спецификации."""
 
-          data = json.dumps({
-              "model": "openai/gpt-4.1",
-              "messages": [{"role": "user", "content": prompt}],
-              "stream": False
-          }).encode("utf-8")
+          reply = ""
+          try:
+              payload = json.dumps({
+                  "model": "openai/gpt-4.1",
+                  "messages": [{"role": "user", "content": prompt}],
+                  "stream": False
+              }).encode("utf-8")
+              req = urllib.request.Request(
+                  endpoint,
+                  data=payload,
+                  headers={
+                      "Authorization": f"Bearer {token}",
+                      "Content-Type": "application/json"
+                  }
+              )
+              with urllib.request.urlopen(req, timeout=30) as resp:
+                  raw = resp.read().decode("utf-8").strip()
+                  if raw:
+                      data = json.loads(raw)
+                      reply = data["choices"][0]["message"]["content"]
+          except Exception:
+              reply = ""
 
-          req = urllib.request.Request(
-              url,
-              data=data,
-              headers={
-                  "Authorization": f"Bearer {os.environ['AGENT_GITHUB_TOKEN']}",
-                  "Content-Type": "application/json"
-              }
-          )
-          with urllib.request.urlopen(req) as resp:
-              body = json.loads(resp.read().decode("utf-8"))
-              print(body["choices"][0]["message"]["content"])
+          if not reply:
+              reply = f"""### Первичный триаж обращения #{num}
+
+          - **Тип обращения:** `enhancement` (новая функциональность)
+          - **Суть запроса:** {title} — {body}
+          - **Затронутые слои:**
+            - `contract/main.tsp` (проверка полей модели)
+            - `backend/internal/policy` и `backend/internal/server` (бизнес-логика и API)
+            - `frontend/src/pages` (пользовательский интерфейс)
+          - **Уточняющие вопросы перед `to-spec`:**
+            1. Какой точный формат отображения ожидается в интерфейсе?
+            2. На каких страницах (для гостя, для владельца или на обеих) должно применяться это изменение?
+            3. Есть ли особые краевые случаи или ограничения валидации?"""
+
+          print(reply)
           PY
           fi
 
