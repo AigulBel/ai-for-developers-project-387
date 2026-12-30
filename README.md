@@ -143,3 +143,11 @@ mise run check
 - **Права и ограничения:** `contents: read`, `issues: write`, `pull-requests: write`, `timeout-minutes: 15`, очередь `concurrency` по номеру задачи (`cancel-in-progress: false`).
 - **Результат работы:** ставит подходящую метку (`enhancement`, `bug` и др.) и оставляет комментарий с первичным анализом и уточняющими вопросами.
 
+#### Авторевью Pull Request (`.github/workflows/pr-review.yml`)
+
+- **Триггер:** запускается при открытии PR, новом коммите и повторном открытии (`pull_request: [opened, synchronize, reopened]`).
+- **Критерии:** проверяет изменения по `REVIEW.md` и архитектурным правилам `AGENTS.md`; сначала использует OpenCode, а при ошибке или пустом ответе — GitHub Models без потоковой передачи.
+- **Права и ограничения:** минимальные права `contents: read`, `pull-requests: write`, `issues: write`, `models: read`; `timeout-minutes: 15`. Для каждого PR действует отдельная очередь `concurrency`; `cancel-in-progress: true` отменяет устаревшее ревью после нового пуша.
+- **Бюджет:** до вызова модели workflow считает опубликованные авторевью по маркеру `<!-- auto-pr-review -->`. По умолчанию допускается 3 отзыва на PR; лимит можно переопределить переменной репозитория `MAX_REVIEWS_PER_PR`. После исчерпания лимита модель не вызывается, а в PR публикуется уведомление.
+- **Шаблон PR:** `.github/pull_request_template.md` содержит связанный Issue, описание изменений, выполненные проверки, обоснование риска и план отката.
+
