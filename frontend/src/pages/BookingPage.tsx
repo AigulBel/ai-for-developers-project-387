@@ -33,7 +33,9 @@ import {
 } from '../lib/datetime';
 
 type SelectedSlot = Pick<Slot, 'start' | 'end'>;
-type FieldErrors = { guestName?: string; guestContact?: string };
+type FieldErrors = { guestName?: string; guestContact?: string; comment?: string };
+
+const maxBookingCommentLength = 200;
 
 function capitalize(value: string): string {
   if (value === '') {
@@ -58,6 +60,7 @@ export function BookingPage({ eventTypeId }: { eventTypeId: string | undefined }
   const [selectedSlot, setSelectedSlot] = useState<SelectedSlot | null>(null);
   const [guestName, setGuestName] = useState('');
   const [guestContact, setGuestContact] = useState('');
+  const [comment, setComment] = useState('');
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
@@ -158,6 +161,10 @@ export function BookingPage({ eventTypeId }: { eventTypeId: string | undefined }
       errors.guestContact = 'Контакт не должен превышать 200 символов.';
     }
 
+    if (Array.from(comment.trim()).length > maxBookingCommentLength) {
+      errors.comment = 'Комментарий не должен превышать 200 символов.';
+    }
+
     setFieldErrors(errors);
     return Object.keys(errors).length === 0;
   }
@@ -181,6 +188,7 @@ export function BookingPage({ eventTypeId }: { eventTypeId: string | undefined }
           start: selectedSlot.start,
           guestName: guestName.trim(),
           guestContact: guestContact.trim(),
+          comment: comment.trim(),
         },
       });
 
@@ -220,6 +228,11 @@ export function BookingPage({ eventTypeId }: { eventTypeId: string | undefined }
             <Text>
               <strong>Контакт:</strong> {confirmation.guestContact}
             </Text>
+            {confirmation.comment && (
+              <Text>
+                <strong>Комментарий:</strong> {confirmation.comment}
+              </Text>
+            )}
           </Stack>
         </Alert>
         <Group>
@@ -362,6 +375,13 @@ export function BookingPage({ eventTypeId }: { eventTypeId: string | undefined }
               error={fieldErrors.guestContact}
               required
               maxLength={200}
+            />
+            <TextInput
+              label="Комментарий к бронированию (не обязательно)"
+              value={comment}
+              onChange={(event) => setComment(event.currentTarget.value)}
+              error={fieldErrors.comment}
+              maxLength={maxBookingCommentLength}
             />
             <Group>
               <Button type="submit" loading={submitting} disabled={!selectedSlot || availability === null}>

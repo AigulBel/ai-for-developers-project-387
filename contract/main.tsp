@@ -221,6 +221,10 @@ model CreateBookingRequest {
   @minLength(1)
   @maxLength(200)
   guestContact: string;
+
+  @doc("Необязательный комментарий гостя.")
+  @maxLength(200)
+  comment?: string;
 }
 
 @doc("Созданное бронирование.")
@@ -244,6 +248,10 @@ model Booking {
 
   @doc("Контакт гостя.")
   guestContact: string;
+
+  @doc("Необязательный комментарий гостя.")
+  @maxLength(200)
+  comment?: string;
 
   @doc("Время создания брони.")
   createdAt: utcDateTime;
@@ -274,6 +282,10 @@ model UpcomingBooking {
 
   @doc("Контакт гостя.")
   guestContact: string;
+
+  @doc("Необязательный комментарий гостя.")
+  @maxLength(200)
+  comment?: string;
 
   @doc("Время создания брони.")
   createdAt: utcDateTime;

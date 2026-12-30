@@ -26,6 +26,7 @@ const (
 	maxDescriptionLength = 1000
 	maxGuestNameLength   = 100
 	maxGuestContactLen   = 200
+	maxBookingCommentLen = 200
 )
 
 // Server implements the generated strict server interface.
@@ -278,7 +279,7 @@ func (s *Server) BookingsListUpcomingBookings(
 ) (api.BookingsListUpcomingBookingsResponseObject, error) {
 	now := s.now()
 	rows, err := s.pool.Query(ctx, `
-		SELECT b.id, b.start_at, b.end_at, b.guest_name, b.guest_contact, b.created_at,
+		SELECT b.id, b.start_at, b.end_at, b.guest_name, b.guest_contact, b.comment, b.created_at,
 		       et.id, et.title, et.description, et.duration_minutes
 		FROM bookings b
 		JOIN event_types et ON et.id = b.event_type_id
@@ -301,6 +302,7 @@ func (s *Server) BookingsListUpcomingBookings(
 			&booking.End,
 			&booking.GuestName,
 			&booking.GuestContact,
+			&booking.Comment,
 			&booking.CreatedAt,
 			&booking.EventType.Id,
 			&booking.EventType.Title,
@@ -342,6 +344,12 @@ func (s *Server) BookingsCreateBooking(
 	if !okName || !okContact {
 		return api.BookingsCreateBooking400ApplicationProblemPlusJSONResponse(
 			validationProblem("Имя и контакт обязательны и не должны превышать допустимую длину."),
+		), nil
+	}
+	comment, okComment := normalizeComment(body.Comment)
+	if !okComment {
+		return api.BookingsCreateBooking400ApplicationProblemPlusJSONResponse(
+			validationProblem("Комментарий не должен превышать 200 символов."),
 		), nil
 	}
 	if body.Start.IsZero() {
@@ -387,6 +395,7 @@ func (s *Server) BookingsCreateBooking(
 		slot.End,
 		guestName,
 		guestContact,
+		comment,
 		lockKey,
 	)
 	if errors.Is(err, db.ErrSlotConflict) {
@@ -414,6 +423,7 @@ func (s *Server) BookingsCreateBooking(
 		End:          slot.End.In(policy.Location),
 		GuestName:    guestName,
 		GuestContact: guestContact,
+		Comment:      comment,
 		CreatedAt:    createdAt.In(policy.Location),
 	}), nil
 }
@@ -458,6 +468,21 @@ func normalizeText(value string, minLen, maxLen int) (string, bool) {
 	value = strings.TrimSpace(value)
 	length := utf8.RuneCountInString(value)
 	return value, length >= minLen && length <= maxLen
+}
+
+func normalizeComment(value *string) (*string, bool) {
+	if value == nil {
+		return nil, true
+	}
+
+	normalized := strings.TrimSpace(*value)
+	if utf8.RuneCountInString(normalized) > maxBookingCommentLen {
+		return nil, false
+	}
+	if normalized == "" {
+		return nil, true
+	}
+	return &normalized, true
 }
 
 func validationProblem(detail string) api.ProblemDetails {

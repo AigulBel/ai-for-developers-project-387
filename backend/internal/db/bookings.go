@@ -29,11 +29,12 @@ func CreateBooking(
 	end time.Time,
 	guestName string,
 	guestContact string,
+	comment *string,
 	lockKey string,
 ) (time.Time, error) {
 	var lastErr error
 	for attempt := 0; attempt < maxBookingInsertAttempts; attempt++ {
-		createdAt, err := createBookingOnce(ctx, pool, id, eventTypeID, start, end, guestName, guestContact, lockKey)
+		createdAt, err := createBookingOnce(ctx, pool, id, eventTypeID, start, end, guestName, guestContact, comment, lockKey)
 		if err == nil {
 			return createdAt, nil
 		}
@@ -61,6 +62,7 @@ func createBookingOnce(
 	end time.Time,
 	guestName string,
 	guestContact string,
+	comment *string,
 	lockKey string,
 ) (time.Time, error) {
 	tx, err := pool.Begin(ctx)
@@ -75,10 +77,10 @@ func createBookingOnce(
 
 	var createdAt time.Time
 	err = tx.QueryRow(ctx, `
-		INSERT INTO bookings (id, event_type_id, start_at, end_at, guest_name, guest_contact)
-		VALUES ($1, $2, $3, $4, $5, $6)
+		INSERT INTO bookings (id, event_type_id, start_at, end_at, guest_name, guest_contact, comment)
+		VALUES ($1, $2, $3, $4, $5, $6, $7)
 		RETURNING created_at`,
-		id, eventTypeID, start, end, guestName, guestContact,
+		id, eventTypeID, start, end, guestName, guestContact, comment,
 	).Scan(&createdAt)
 	if err != nil {
 		return time.Time{}, fmt.Errorf("insert booking: %w", err)

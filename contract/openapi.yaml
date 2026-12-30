@@ -281,6 +281,10 @@ components:
         guestContact:
           type: string
           description: Контакт гостя.
+        comment:
+          type: string
+          maxLength: 200
+          description: Необязательный комментарий гостя.
         createdAt:
           type: string
           format: date-time
@@ -312,6 +316,10 @@ components:
           minLength: 1
           maxLength: 200
           description: 'Контакт гостя: email или телефон.'
+        comment:
+          type: string
+          maxLength: 200
+          description: Необязательный комментарий гостя.
       description: Запрос на создание брони. end вычисляет сервер.
     CreateEventTypeRequest:
       type: object
@@ -464,6 +472,10 @@ components:
         guestContact:
           type: string
           description: Контакт гостя.
+        comment:
+          type: string
+          maxLength: 200
+          description: Необязательный комментарий гостя.
         createdAt:
           type: string
           format: date-time
