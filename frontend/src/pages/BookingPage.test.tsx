@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it } from 'vitest';
 import App from '../App';
@@ -151,13 +151,41 @@ describe('BookingPage', () => {
     const user = userEvent.setup();
     await openBookingPage();
     await selectFirstSlotAndFillForm(user);
-    fireEvent.change(screen.getByLabelText('Комментарий к бронированию (не обязательно)'), {
-      target: { value: 'x'.repeat(201) },
-    });
+    await user.type(
+      screen.getByLabelText('Комментарий к бронированию (не обязательно)'),
+      `  ${'x'.repeat(201)}  `,
+    );
     await user.click(screen.getByRole('button', { name: 'Забронировать' }));
 
     expect(await screen.findByText('Комментарий не должен превышать 200 символов.')).toBeInTheDocument();
     expect(postCalls).toBe(0);
+  });
+
+  it('trims the comment before validating its maximum length', async () => {
+    const normalizedComment = 'x'.repeat(200);
+    let postedBody: unknown;
+    mockApi(({ method, pathname, body }) => {
+      if (method === 'GET' && pathname === availabilityPath) {
+        return { body: makeAvailability(firstEventType) };
+      }
+      if (method === 'POST' && pathname === '/api/bookings') {
+        postedBody = body;
+        return { status: 201, body: makeBooking({ comment: normalizedComment }) };
+      }
+      return { status: 404, body: {} };
+    });
+
+    const user = userEvent.setup();
+    await openBookingPage();
+    await selectFirstSlotAndFillForm(user);
+    await user.type(
+      screen.getByLabelText('Комментарий к бронированию (не обязательно)'),
+      `  ${normalizedComment}  `,
+    );
+    await user.click(screen.getByRole('button', { name: 'Забронировать' }));
+
+    expect(await screen.findByRole('heading', { name: 'Вы записаны' })).toBeInTheDocument();
+    expect(postedBody).toMatchObject({ comment: normalizedComment });
   });
 
   it('submits and shows a booking comment when provided', async () => {

@@ -20,7 +20,9 @@ func TestNormalizeComment(t *testing.T) {
 		{name: "whitespace only", input: value(" \t\n "), want: nil, wantOK: true},
 		{name: "trimmed", input: value("  заметка  "), want: value("заметка"), wantOK: true},
 		{name: "exactly 200 characters", input: value(maxComment), want: value(maxComment), wantOK: true},
+		{name: "200 characters with surrounding whitespace", input: value("  " + maxComment + "  "), want: value(maxComment), wantOK: true},
 		{name: "201 characters", input: value(maxComment + "я"), want: nil, wantOK: false},
+		{name: "201 characters with surrounding whitespace", input: value("  " + maxComment + "я  "), want: nil, wantOK: false},
 	}
 
 	for _, test := range tests {

@@ -562,6 +562,8 @@ func TestBookingCommentNormalizationAndValidation(t *testing.T) {
 		{name: "trim comment", start: "10:30", comment: value("  заметка  "), want: "заметка", wantValid: true},
 		{name: "exactly 200 characters", start: "11:00", comment: value(maxComment), want: maxComment, wantValid: true},
 		{name: "201 characters", start: "11:30", comment: value(maxComment + "я"), wantValid: false},
+		{name: "200 characters with surrounding whitespace", start: "12:00", comment: value("  " + maxComment + "  "), want: maxComment, wantValid: true},
+		{name: "201 characters with surrounding whitespace", start: "12:30", comment: value("  " + maxComment + "я  "), wantValid: false},
 	}
 
 	for _, test := range tests {

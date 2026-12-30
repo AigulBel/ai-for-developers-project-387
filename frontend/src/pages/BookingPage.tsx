@@ -381,7 +381,6 @@ export function BookingPage({ eventTypeId }: { eventTypeId: string | undefined }
               value={comment}
               onChange={(event) => setComment(event.currentTarget.value)}
               error={fieldErrors.comment}
-              maxLength={maxBookingCommentLength}
             />
             <Group>
               <Button type="submit" loading={submitting} disabled={!selectedSlot || availability === null}>
