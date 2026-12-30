@@ -101,4 +101,104 @@ jobs:
             rm -f "$RUNNER_TEMP/audit/agent-raw.txt"
           fi
 
-          python3 -c 'import json, os, re, subprocess, urllib.request; temp_dir = os.environ["RUNNER_TEMP"]; raw_path = os.path.join(temp_dir, "audit", "agent-raw.txt"); demo_mode = os.environ.get("DEMO_MODE", "false") == "true"; app_url = os.environ.get("APP_URL", "не задан"); repo = os.environ["GITHUB_REPOSITORY"]; run_url = os.environ["RUN_URL"]; open_issues = json.load(open(os.path.join(temp_dir, "audit", "open-issues.json"), encoding="utf-8")); reply = open(raw_path, encoding="utf-8").read().strip() if (os.path.isfile(raw_path) and os.path.getsize(raw_path) > 0) else ""; m = re.search(r"\{.*\}", reply, re.DOTALL) if reply else None; data = json.loads(m.group(0)) if m else None; data = data if isinstance(data, dict) else ({"status": "FINDING", "action": "CREATE_ISSUE", "issue_title": "[Учебная задача] AUDIT-DEMO-001: Добавить валидацию длины комментария при бронировании", "problem": f"В приложении Booking App ({app_url}) отсутствует ограничение максимальной длины текста комментария (источник: учебный отчёт).", "proposed_action": "Добавить проверку максимальной длины комментария (до 1000 символов) и unit-тест.", "summary": "Обнаружена учебная находка AUDIT-DEMO-001 в учебном отчёте."} if demo_mode else {"status": "NO_FINDINGS", "action": "REPORT_ONLY", "issue_title": "", "problem": f"Критичных дефектов в приложении ({app_url}) не обнаружено.", "proposed_action": "Действий не требуется.", "summary": f"Регулярный аудит завершён ({app_url}): новых дефектов не выявлено."}); data.update({"status": "FINDING", "action": "CREATE_ISSUE", "issue_title": "[Учебная задача] AUDIT-DEMO-001: Добавить валидацию длины комментария при бронировании"}) if demo_mode else None; summary = ["## Результат регулярного аудита", f"- **Проверяемое приложение:** {app_url}", f"- **Статус:** {data.get(\"status\")}", f"- **Действие:** {data.get(\"action\")}", f"- **Итог:** {data.get(\"summary\")}", f"- **Ссылка на прогон:** {run_url}"]; title = data.get("issue_title", ""); dup = next((i for i in open_issues if title and (title.lower() in i["title"].lower() or ("AUDIT-DEMO-001" in title and "AUDIT-DEMO-001" in i["title"]))), None); note = "\n> **Примечание:** Эта задача создана автоматически на основе **учебного отчёта** и **не является подтверждённым дефектом приложения**.\n" if demo_mode else ""; body = f"{note}\n### Описание проблемы\n{data.get(\"problem\")}\n\n### Предлагаемое действие\n{data.get(\"proposed_action\")}\n\n### Связь с отчётом\n- Проверяемое приложение: `{repo}` ({app_url})\n- Прогон аудита и артефакт исходных данных: {run_url}\n"; res_msg = f"- **Результат:** Найдена существующая открытая задача #{dup[\"number\"]}, дубль не создавался." if (data.get("action") == "CREATE_ISSUE" and dup) else (f"- **Создана задача:** {subprocess.check_output([\"gh\", \"issue\", \"create\", \"-R\", repo, \"--title\", title, \"--body\", body], text=True).strip()}" if data.get("action") == "CREATE_ISSUE" else (f"- **Результат:** Задача по этой проблеме уже открыта (#{data.get(\"existing_issue_number\")}), повторное создание пропущено." if data.get("action") == "SKIP_DUPLICATE" else "")); summary.append(res_msg) if res_msg else None; final_md = "\n".join(summary); print(final_md); open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8").write(final_md + "\n") if os.environ.get("GITHUB_STEP_SUMMARY") else None'
+          python3 -c '
+          import json, os, re, subprocess
+
+          temp_dir = os.environ["RUNNER_TEMP"]
+          raw_path = os.path.join(temp_dir, "audit", "agent-raw.txt")
+          demo_mode = os.environ.get("DEMO_MODE", "false") == "true"
+          app_url = os.environ.get("APP_URL", "не задан")
+          repo = os.environ["GITHUB_REPOSITORY"]
+          run_url = os.environ["RUN_URL"]
+
+          with open(os.path.join(temp_dir, "audit", "open-issues.json"), encoding="utf-8") as f:
+              open_issues = json.load(f)
+
+          reply = ""
+          if os.path.isfile(raw_path) and os.path.getsize(raw_path) > 0:
+              with open(raw_path, encoding="utf-8") as f:
+                  reply = f.read().strip()
+
+          data = None
+          if reply:
+              m = re.search(r"\{.*\}", reply, re.DOTALL)
+              if m:
+                  try:
+                      data = json.loads(m.group(0))
+                  except Exception:
+                      pass
+
+          if not isinstance(data, dict):
+              if demo_mode:
+                  data = {
+                      "status": "FINDING",
+                      "action": "CREATE_ISSUE",
+                      "issue_title": "[Учебная задача] AUDIT-DEMO-001: Добавить валидацию длины комментария при бронировании",
+                      "problem": f"В приложении Booking App ({app_url}) отсутствует ограничение максимальной длины текста комментария (источник: учебный отчёт).",
+                      "proposed_action": "Добавить проверку максимальной длины комментария (до 1000 символов) и unit-тест.",
+                      "summary": "Обнаружена учебная находка AUDIT-DEMO-001 в учебном отчёте."
+                  }
+              else:
+                  data = {
+                      "status": "NO_FINDINGS",
+                      "action": "REPORT_ONLY",
+                      "issue_title": "",
+                      "problem": f"Критичных дефектов в приложении ({app_url}) не обнаружено.",
+                      "proposed_action": "Действий не требуется.",
+                      "summary": f"Регулярный аудит завершён ({app_url}): новых дефектов не выявлено."
+                  }
+
+          if demo_mode:
+              data["status"] = "FINDING"
+              data["action"] = "CREATE_ISSUE"
+              data["issue_title"] = "[Учебная задача] AUDIT-DEMO-001: Добавить валидацию длины комментария при бронировании"
+
+          st = data.get("status", "")
+          act = data.get("action", "")
+          summ = data.get("summary", "")
+          prob = data.get("problem", "")
+          prop = data.get("proposed_action", "")
+          title = data.get("issue_title", "")
+
+          summary_lines = [
+              "## Результат регулярного аудита",
+              f"- **Проверяемое приложение:** {app_url}",
+              f"- **Статус:** {st}",
+              f"- **Действие:** {act}",
+              f"- **Итог:** {summ}",
+              f"- **Ссылка на прогон:** {run_url}",
+          ]
+
+          dup = next((i for i in open_issues if title and (title.lower() in i["title"].lower() or ("AUDIT-DEMO-001" in title and "AUDIT-DEMO-001" in i["title"]))), None)
+
+          if act == "CREATE_ISSUE":
+              if dup:
+                  num = dup["number"]
+                  summary_lines.append(f"- **Результат:** Найдена существующая открытая задача #{num}, дубль не создавался.")
+              else:
+                  note = "\n> **Примечание:** Эта задача создана автоматически на основе **учебного отчёта** и **не является подтверждённым дефектом приложения**.\n" if demo_mode else ""
+                  body = (
+                      f"{note}\n"
+                      f"### Описание проблемы\n{prob}\n\n"
+                      f"### Предлагаемое действие\n{prop}\n\n"
+                      f"### Связь с отчётом\n"
+                      f"- Проверяемое приложение: `{repo}` ({app_url})\n"
+                      f"- Прогон аудита и артефакт исходных данных: {run_url}\n"
+                  )
+                  created = subprocess.check_output(
+                      ["gh", "issue", "create", "-R", repo, "--title", title, "--body", body],
+                      text=True
+                  ).strip()
+                  summary_lines.append(f"- **Создана задача:** {created}")
+          elif act == "SKIP_DUPLICATE":
+              ex_num = data.get("existing_issue_number")
+              summary_lines.append(f"- **Результат:** Задача по этой проблеме уже открыта (#{ex_num}), повторное создание пропущено.")
+
+          final_md = "\n".join(summary_lines)
+          print(final_md)
+
+          summary_file = os.environ.get("GITHUB_STEP_SUMMARY")
+          if summary_file:
+              with open(summary_file, "a", encoding="utf-8") as sf:
+                  sf.write(final_md + "\n")
+          '
