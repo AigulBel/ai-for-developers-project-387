@@ -8,6 +8,7 @@ const annaBooking = makeUpcomingBooking({
   id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
   guestName: 'Анна',
   guestContact: 'anna@example.com',
+  comment: 'Обсудить детали встречи',
 });
 
 const borisBooking = makeUpcomingBooking({
@@ -56,6 +57,7 @@ describe('AdminBookingsPage', () => {
     expect(within(rows[1]).getByText(/19 декабря 2026, 09:00–09:30 \(МСК\)/)).toBeInTheDocument();
     expect(within(rows[1]).getByText('30 мин')).toBeInTheDocument();
     expect(within(rows[1]).getByText('anna@example.com')).toBeInTheDocument();
+    expect(within(rows[1]).getByText('Обсудить детали встречи')).toBeInTheDocument();
     expect(within(rows[2]).getByText('Борис')).toBeInTheDocument();
     expect(within(rows[2]).getByText('+7 900 000-00-00')).toBeInTheDocument();
 

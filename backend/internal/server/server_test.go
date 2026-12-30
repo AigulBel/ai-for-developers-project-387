@@ -539,6 +539,74 @@ func TestBookingValidationAndSlotUnavailable(t *testing.T) {
 	}
 }
 
+func TestBookingCommentNormalizationAndValidation(t *testing.T) {
+	pool, _ := setupTestDB(t)
+	ts := newTestHTTP(t, pool)
+
+	window := policy.WindowFrom(time.Now(), 30)
+	date := window.Days[0].Date
+	value := func(comment string) *string { return &comment }
+	maxComment := strings.Repeat("я", 200)
+
+	tests := []struct {
+		name      string
+		start     string
+		comment   *string
+		want      string
+		wantNull  bool
+		wantValid bool
+	}{
+		{name: "omitted comment", start: "09:00", comment: nil, wantNull: true, wantValid: true},
+		{name: "empty comment", start: "09:30", comment: value(""), wantNull: true, wantValid: true},
+		{name: "whitespace only", start: "10:00", comment: value(" \t\n "), wantNull: true, wantValid: true},
+		{name: "trim comment", start: "10:30", comment: value("  заметка  "), want: "заметка", wantValid: true},
+		{name: "exactly 200 characters", start: "11:00", comment: value(maxComment), want: maxComment, wantValid: true},
+		{name: "201 characters", start: "11:30", comment: value(maxComment + "я"), wantValid: false},
+		{name: "200 characters with surrounding whitespace", start: "12:00", comment: value("  " + maxComment + "  "), want: maxComment, wantValid: true},
+		{name: "201 characters with surrounding whitespace", start: "12:30", comment: value("  " + maxComment + "я  "), wantValid: false},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			result := doJSON(t, http.MethodPost, ts.URL+"/api/bookings", api.CreateBookingRequest{
+				EventTypeId:  uuid.MustParse(seedIntroID),
+				Start:        dayStartAt(t, date, test.start),
+				GuestName:    "Гость",
+				GuestContact: "guest@example.com",
+				Comment:      test.comment,
+			})
+			if !test.wantValid {
+				assertProblem(t, result, http.StatusBadRequest, api.ValidationError)
+				return
+			}
+			if result.Status != http.StatusCreated {
+				t.Fatalf("booking status = %d, body = %s", result.Status, result.Body)
+			}
+
+			booking := decodeJSON[api.Booking](t, result)
+			if test.want == "" {
+				if booking.Comment != nil {
+					t.Fatalf("comment = %q, want nil", *booking.Comment)
+				}
+			} else if booking.Comment == nil || *booking.Comment != test.want {
+				t.Fatalf("comment = %v, want %q", booking.Comment, test.want)
+			}
+
+			var storedAsNull bool
+			if err := pool.QueryRow(
+				context.Background(),
+				"SELECT comment IS NULL FROM bookings WHERE id = $1",
+				booking.Id,
+			).Scan(&storedAsNull); err != nil {
+				t.Fatalf("query stored comment: %v", err)
+			}
+			if storedAsNull != test.wantNull {
+				t.Fatalf("comment stored as NULL = %t, want %t", storedAsNull, test.wantNull)
+			}
+		})
+	}
+}
+
 func TestUpcomingBookingsFilterAndSort(t *testing.T) {
 	pool, _ := setupTestDB(t)
 	ts := newTestHTTP(t, pool)
@@ -553,12 +621,13 @@ func TestUpcomingBookingsFilterAndSort(t *testing.T) {
 
 	window := policy.WindowFrom(time.Now(), 30)
 	date := window.Days[0].Date
-	book := func(hhmm, name string) api.Booking {
+	book := func(hhmm, name string, comment *string) api.Booking {
 		result := doJSON(t, http.MethodPost, ts.URL+"/api/bookings", api.CreateBookingRequest{
 			EventTypeId:  uuid.MustParse(seedIntroID),
 			Start:        dayStartAt(t, date, hhmm),
 			GuestName:    name,
 			GuestContact: name + "@example.com",
+			Comment:      comment,
 		})
 		if result.Status != http.StatusCreated {
 			t.Fatalf("book %s: status = %d, body = %s", hhmm, result.Status, result.Body)
@@ -566,8 +635,9 @@ func TestUpcomingBookingsFilterAndSort(t *testing.T) {
 		return decodeJSON[api.Booking](t, result)
 	}
 
-	later := book("11:00", "Поздний")
-	earlier := book("09:00", "Ранний")
+	later := book("11:00", "Поздний", nil)
+	comment := "Комментарий из списка"
+	earlier := book("09:00", "Ранний", &comment)
 
 	// Insert a past booking directly; it must not appear in the owner's upcoming list.
 	pastStart := time.Now().Add(-48 * time.Hour)
@@ -598,6 +668,12 @@ func TestUpcomingBookingsFilterAndSort(t *testing.T) {
 	}
 	if bookings[0].GuestContact != "Ранний@example.com" {
 		t.Fatalf("guest contact = %q", bookings[0].GuestContact)
+	}
+	if bookings[0].Comment == nil || *bookings[0].Comment != comment {
+		t.Fatalf("upcoming comment = %v, want %q", bookings[0].Comment, comment)
+	}
+	if bookings[1].Comment != nil {
+		t.Fatalf("upcoming comment without input = %q, want nil", *bookings[1].Comment)
 	}
 	if bookings[0].CreatedAt.IsZero() {
 		t.Fatal("createdAt must be set")

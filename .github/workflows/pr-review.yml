@@ -23,6 +23,12 @@ jobs:
       PR_NUMBER: ${{ github.event.pull_request.number }}
       MAX_REVIEWS_PER_PR: ${{ vars.MAX_REVIEWS_PER_PR || '3' }}
     steps:
+      - name: Checkout review criteria
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          persist-credentials: false
+
       - name: Check review budget
         id: budget
         run: |
@@ -55,17 +61,10 @@ jobs:
               --jq '.[] | select((.body // "") | contains("<!-- auto-pr-review-budget -->")) | .id' \
               | awk 'END { print NR + 0 }')
             if [ "$budget_notices" -eq 0 ]; then
-              gh pr comment "$PR_NUMBER" --body "<!-- auto-pr-review-budget -->"$'\n\n'"Автоматическое ревью не запущено: исчерпан бюджет запусков для этого PR ($published из $MAX_REVIEWS_PER_PR). Чтобы изменить лимит, задайте переменную репозитория \`MAX_REVIEWS_PER_PR\`."
+              gh pr comment "$PR_NUMBER" -R "$GITHUB_REPOSITORY" --body "<!-- auto-pr-review-budget -->"$'\n\n'"Автоматическое ревью не запущено: исчерпан бюджет запусков для этого PR ($published из $MAX_REVIEWS_PER_PR). Чтобы изменить лимит, задайте переменную репозитория \`MAX_REVIEWS_PER_PR\`."
             fi
             echo "exceeded=true" >> "$GITHUB_OUTPUT"
           fi
-
-      - name: Checkout review criteria
-        if: steps.budget.outputs.exceeded != 'true'
-        uses: actions/checkout@v4
-        with:
-          ref: ${{ github.event.pull_request.base.sha }}
-          persist-credentials: false
 
       - name: Install OpenCode CLI
         if: steps.budget.outputs.exceeded != 'true'
@@ -122,7 +121,7 @@ jobs:
                   "stream": False,
               }).encode("utf-8")
               request = urllib.request.Request(
-                  "https://models.github.ai/inference/chat/completions",
+                  "https://github.ai",
                   data=payload,
                   headers={
                       "Authorization": f"Bearer {token}",
@@ -199,4 +198,4 @@ jobs:
             cat "$RUNNER_TEMP/review.md"
             printf '\n\n---\n*[Посмотреть запуск авторевью](%s)*\n' "$RUN_URL"
           } > "$RUNNER_TEMP/review-comment.md"
-          gh pr comment "$PR_NUMBER" --body-file "$RUNNER_TEMP/review-comment.md"
+          gh pr comment "$PR_NUMBER" -R "$GITHUB_REPOSITORY" --body-file "$RUNNER_TEMP/review-comment.md"

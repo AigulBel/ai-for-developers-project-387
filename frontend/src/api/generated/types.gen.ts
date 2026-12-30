@@ -73,6 +73,10 @@ export type Booking = {
      */
     guestContact: string;
     /**
+     * Необязательный комментарий гостя.
+     */
+    comment?: string;
+    /**
      * Время создания брони.
      */
     createdAt: string;
@@ -98,6 +102,10 @@ export type CreateBookingRequest = {
      * Контакт гостя: email или телефон.
      */
     guestContact: string;
+    /**
+     * Необязательный комментарий гостя.
+     */
+    comment?: string;
 };
 
 /**
@@ -231,6 +239,10 @@ export type UpcomingBooking = {
      * Контакт гостя.
      */
     guestContact: string;
+    /**
+     * Необязательный комментарий гостя.
+     */
+    comment?: string;
     /**
      * Время создания брони.
      */

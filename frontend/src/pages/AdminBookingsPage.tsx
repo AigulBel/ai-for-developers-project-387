@@ -104,6 +104,7 @@ export function AdminBookingsPage() {
                   <Table.Th>Длительность</Table.Th>
                   <Table.Th>Гость</Table.Th>
                   <Table.Th>Контакт</Table.Th>
+                  <Table.Th>Комментарий</Table.Th>
                 </Table.Tr>
               </Table.Thead>
               <Table.Tbody>
@@ -117,6 +118,7 @@ export function AdminBookingsPage() {
                     <Table.Td>{booking.eventType.durationMinutes} мин</Table.Td>
                     <Table.Td>{booking.guestName}</Table.Td>
                     <Table.Td>{booking.guestContact}</Table.Td>
+                    <Table.Td>{booking.comment ?? ''}</Table.Td>
                   </Table.Tr>
                 ))}
               </Table.Tbody>

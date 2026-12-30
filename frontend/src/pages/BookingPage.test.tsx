@@ -95,7 +95,9 @@ describe('BookingPage', () => {
       start: `${FIRST_WINDOW_DATE}T09:00:00+03:00`,
       guestName: 'Анна',
       guestContact: 'anna@example.com',
+      comment: '',
     });
+    expect(screen.queryByText(/Комментарий:/)).not.toBeInTheDocument();
     expect(screen.getByText(/19 декабря 2026, 09:00–09:30 \(МСК\)/)).toBeInTheDocument();
     expect(screen.getByText('Анна')).toBeInTheDocument();
     expect(screen.getByText('anna@example.com')).toBeInTheDocument();
@@ -131,6 +133,83 @@ describe('BookingPage', () => {
       screen.getByText('Укажите контакт (email или телефон).'),
     ).toBeInTheDocument();
     expect(postCalls).toBe(0);
+  });
+
+  it('validates comment length before sending the booking', async () => {
+    let postCalls = 0;
+    mockApi(({ method, pathname }) => {
+      if (method === 'GET' && pathname === availabilityPath) {
+        return { body: makeAvailability(firstEventType) };
+      }
+      if (method === 'POST' && pathname === '/api/bookings') {
+        postCalls += 1;
+        return { status: 201, body: makeBooking() };
+      }
+      return { status: 404, body: {} };
+    });
+
+    const user = userEvent.setup();
+    await openBookingPage();
+    await selectFirstSlotAndFillForm(user);
+    await user.type(
+      screen.getByLabelText('Комментарий к бронированию (не обязательно)'),
+      `  ${'x'.repeat(201)}  `,
+    );
+    await user.click(screen.getByRole('button', { name: 'Забронировать' }));
+
+    expect(await screen.findByText('Комментарий не должен превышать 200 символов.')).toBeInTheDocument();
+    expect(postCalls).toBe(0);
+  });
+
+  it('trims the comment before validating its maximum length', async () => {
+    const normalizedComment = 'x'.repeat(200);
+    let postedBody: unknown;
+    mockApi(({ method, pathname, body }) => {
+      if (method === 'GET' && pathname === availabilityPath) {
+        return { body: makeAvailability(firstEventType) };
+      }
+      if (method === 'POST' && pathname === '/api/bookings') {
+        postedBody = body;
+        return { status: 201, body: makeBooking({ comment: normalizedComment }) };
+      }
+      return { status: 404, body: {} };
+    });
+
+    const user = userEvent.setup();
+    await openBookingPage();
+    await selectFirstSlotAndFillForm(user);
+    await user.type(
+      screen.getByLabelText('Комментарий к бронированию (не обязательно)'),
+      `  ${normalizedComment}  `,
+    );
+    await user.click(screen.getByRole('button', { name: 'Забронировать' }));
+
+    expect(await screen.findByRole('heading', { name: 'Вы записаны' })).toBeInTheDocument();
+    expect(postedBody).toMatchObject({ comment: normalizedComment });
+  });
+
+  it('submits and shows a booking comment when provided', async () => {
+    const comment = 'Обсудить формат встречи';
+    let postedBody: unknown;
+    mockApi(({ method, pathname, body }) => {
+      if (method === 'GET' && pathname === availabilityPath) {
+        return { body: makeAvailability(firstEventType) };
+      }
+      if (method === 'POST' && pathname === '/api/bookings') {
+        postedBody = body;
+        return { status: 201, body: makeBooking({ comment }) };
+      }
+      return { status: 404, body: {} };
+    });
+
+    const user = userEvent.setup();
+    await openBookingPage();
+    await selectFirstSlotAndFillForm(user);
+    await user.type(screen.getByLabelText('Комментарий к бронированию (не обязательно)'), comment);
+    await user.click(screen.getByRole('button', { name: 'Забронировать' }));
+
+    expect(await screen.findByText(comment)).toBeInTheDocument();
+    expect(postedBody).toMatchObject({ comment });
   });
 
   it.each([
