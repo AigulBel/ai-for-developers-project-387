@@ -8,6 +8,7 @@ permissions:
   contents: read
   issues: write
   pull-requests: write
+  models: read
 
 concurrency:
   group: triage-${{ github.event.issue.number }}
@@ -39,8 +40,8 @@ jobs:
 
       - name: Run Triage Agent
         env:
-          HF_TOKEN: ${{ secrets.HF_TOKEN }}
           GH_TOKEN: ${{ secrets.AGENT_GITHUB_TOKEN }}
+          AGENT_GITHUB_TOKEN: ${{ secrets.AGENT_GITHUB_TOKEN }}
           ISSUE_NUMBER: ${{ github.event.issue.number }}
           ISSUE_TITLE: ${{ github.event.issue.title }}
           ISSUE_BODY: ${{ github.event.issue.body }}
@@ -63,7 +64,42 @@ jobs:
           EOF
           )
 
-          opencode run --auto --model huggingface/Qwen/Qwen2.5-Coder-32B-Instruct "$PROMPT" > /tmp/triage_reply.md
+          if ! opencode run --auto --model opencode/flint-v1.1-free "$PROMPT" > /tmp/triage_reply.md 2>/tmp/opencode.err || [ ! -s /tmp/triage_reply.md ]; then
+            echo "Fallback to GitHub Models API..."
+            gh issue edit "$ISSUE_NUMBER" --add-label "enhancement" || true
+            python3 - << 'PY' > /tmp/triage_reply.md
+          import json, os, urllib.request
+
+          host = "models.github.ai"
+          url = f"https://{host}/inference/chat/completions"
+          prompt = f"""Проанализируй новое обращение в GitHub Issue #{os.environ['ISSUE_NUMBER']}.
+          Заголовок: {os.environ['ISSUE_TITLE']}
+          Описание: {os.environ['ISSUE_BODY']}
+
+          Сформируй краткий структурированный комментарий на русском языке (Markdown) для первичного триажа:
+          1. Тип обращения и резюме запроса.
+          2. Затронутые слои проекта (TypeSpec-контракт, Go backend + PostgreSQL, React frontend).
+          3. 3–4 уточняющих вопроса по требованиям и краевым случаям перед составлением спецификации."""
+
+          data = json.dumps({
+              "model": "openai/gpt-4.1",
+              "messages": [{"role": "user", "content": prompt}],
+              "stream": False
+          }).encode("utf-8")
+
+          req = urllib.request.Request(
+              url,
+              data=data,
+              headers={
+                  "Authorization": f"Bearer {os.environ['AGENT_GITHUB_TOKEN']}",
+                  "Content-Type": "application/json"
+              }
+          )
+          with urllib.request.urlopen(req) as resp:
+              body = json.loads(resp.read().decode("utf-8"))
+              print(body["choices"][0]["message"]["content"])
+          PY
+          fi
 
           printf "\n\n---\n*[View triage run](%s)*\n" "$RUN_URL" >> /tmp/triage_reply.md
           gh issue comment "$ISSUE_NUMBER" --body-file /tmp/triage_reply.md
