@@ -39,7 +39,7 @@ jobs:
 
       - name: Run Triage Agent
         env:
-          MISTRAL_API_KEY: ${{ secrets.MISTRAL_API_KEY }}
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
           GH_TOKEN: ${{ secrets.AGENT_GITHUB_TOKEN }}
           ISSUE_NUMBER: ${{ github.event.issue.number }}
           ISSUE_TITLE: ${{ github.event.issue.title }}
@@ -63,7 +63,7 @@ jobs:
           EOF
           )
 
-          opencode run --auto --model mistral/mistral-small-latest "$PROMPT" > /tmp/triage_reply.md
+          opencode run --auto --model huggingface/Qwen/Qwen2.5-Coder-32B-Instruct "$PROMPT" > /tmp/triage_reply.md
 
           printf "\n\n---\n*[View triage run](%s)*\n" "$RUN_URL" >> /tmp/triage_reply.md
           gh issue comment "$ISSUE_NUMBER" --body-file /tmp/triage_reply.md
