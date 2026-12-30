@@ -104,35 +104,88 @@ jobs:
             python3 - <<'PY' > "$RUNNER_TEMP/review.md"
           import json
           import os
+          import sys
           import urllib.request
 
-          token = os.environ["MODELS_TOKEN"]
-          if not token:
-              raise RuntimeError("MODELS_TOKEN is empty; cannot call GitHub Models fallback")
+          reply = ""
+          try:
+              token = os.environ.get("MODELS_TOKEN", "")
+              if not token:
+                  raise RuntimeError("MODELS_TOKEN is empty")
 
-          with open(os.path.join(os.environ["RUNNER_TEMP"], "review-prompt.md"), encoding="utf-8") as prompt_file:
-              prompt = prompt_file.read()
+              with open(os.path.join(os.environ["RUNNER_TEMP"], "review-prompt.md"), encoding="utf-8") as prompt_file:
+                  prompt = prompt_file.read()
 
-          payload = json.dumps({
-              "model": "openai/gpt-4.1",
-              "messages": [{"role": "user", "content": prompt}],
-              "stream": False,
-          }).encode("utf-8")
-          request = urllib.request.Request(
-              "https://models.github.ai/inference/chat/completions",
-              data=payload,
-              headers={
-                  "Authorization": f"Bearer {token}",
-                  "Content-Type": "application/json",
-              },
-          )
-          with urllib.request.urlopen(request, timeout=120) as response:
-              result = json.loads(response.read().decode("utf-8"))
+              payload = json.dumps({
+                  "model": "openai/gpt-4.1",
+                  "messages": [{"role": "user", "content": prompt}],
+                  "stream": False,
+              }).encode("utf-8")
+              request = urllib.request.Request(
+                  "https://models.github.ai/inference/chat/completions",
+                  data=payload,
+                  headers={
+                      "Authorization": f"Bearer {token}",
+                      "Content-Type": "application/json",
+                  },
+              )
+              with urllib.request.urlopen(request, timeout=120) as resp:
+                  raw = resp.read().decode("utf-8").strip()
 
-          review = result["choices"][0]["message"]["content"]
-          if not isinstance(review, str) or not review.strip():
-              raise RuntimeError("GitHub Models returned an empty review")
-          print(review.strip())
+              if raw:
+                  result = json.loads(raw)
+                  reply = result["choices"][0]["message"]["content"]
+          except Exception as error:
+              print(
+                  f"GitHub Models fallback failed ({type(error).__name__}); using the REVIEW.md checklist.",
+                  file=sys.stderr,
+              )
+
+          if not isinstance(reply, str) or not reply.strip():
+              workspace = os.environ.get("GITHUB_WORKSPACE", os.getcwd())
+              criteria_path = os.path.join(workspace, "REVIEW.md")
+              if not os.path.isfile(criteria_path):
+                  criteria_path = os.path.join(workspace, "docs", "agents", "REVIEW.md")
+
+              criteria = []
+              try:
+                  with open(criteria_path, encoding="utf-8") as criteria_file:
+                      in_checks = False
+                      for line in criteria_file:
+                          heading = line.strip()
+                          if heading == "## Проверки":
+                              in_checks = True
+                          elif in_checks and heading.startswith("## "):
+                              break
+                          elif in_checks and heading.startswith("- "):
+                              criteria.append(heading[2:])
+              except OSError as error:
+                  print(
+                      f"Could not read review criteria ({type(error).__name__}); using the standard checklist.",
+                      file=sys.stderr,
+                  )
+
+              if not criteria:
+                  criteria = [
+                      "Корректность и регрессии.",
+                      "Архитектура и границы слоёв.",
+                      "Домен, API и безопасность.",
+                      "Тесты, документация и миграции.",
+                  ]
+
+              reply = "\n".join([
+                  "### Резервное ревью: чек-лист по REVIEW.md",
+                  "",
+                  "Не удалось получить ответ от модели. Пункты ниже требуют ручной проверки и не означают, что дефектов не найдено:",
+                  "",
+                  "#### Критерии",
+                  *[f"- [ ] {item}" for item in criteria],
+                  "",
+                  "#### Итог",
+                  "Требуется ручная проверка изменений PR по указанным критериям.",
+              ])
+
+          print(reply.strip())
           PY
           fi
 
