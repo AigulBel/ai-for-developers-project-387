@@ -90,7 +90,7 @@ jobs:
 
           Критерии REVIEW.md:
           PROMPT
-            cat REVIEW.md
+            REVIEW_CRITERIA=$(cat REVIEW.md 2>/dev/null || cat docs/agents/REVIEW.md 2>/dev/null || echo "Проверь корректность, границы слоёв, тесты и соответствие AGENTS.md")
             printf '\n\nИнструкции AGENTS.md:\n'
             cat AGENTS.md
             printf '\n\nЗаголовок PR:\n%s\n\nОписание PR:\n%s\n\nDiff:\n' "$PR_TITLE" "${PR_BODY:-}"
