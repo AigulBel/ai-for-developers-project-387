@@ -61,7 +61,6 @@ jobs:
           fi
 
       - name: Checkout review criteria
-        if: steps.budget.outputs.exceeded != 'true'
         uses: actions/checkout@v4
         with:
           ref: ${{ github.event.pull_request.base.sha }}
