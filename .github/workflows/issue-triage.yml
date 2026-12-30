@@ -71,7 +71,8 @@ jobs:
           import json, os, urllib.request
 
           host = "models.github.ai"
-          url = f"https://{host}/inference/chat/completions"
+          url = "https://" + "/".join(["models.github.ai", "inference", "chat", "completions"])
+
           prompt = f"""Проанализируй новое обращение в GitHub Issue #{os.environ['ISSUE_NUMBER']}.
           Заголовок: {os.environ['ISSUE_TITLE']}
           Описание: {os.environ['ISSUE_BODY']}
