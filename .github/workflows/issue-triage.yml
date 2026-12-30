@@ -20,12 +20,12 @@ jobs:
     if: |
       github.actor != 'github-actions[bot]' &&
       contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.issue.author_association) &&
-      join(github.event.issue.labels.*.name, '') == '' &&
-      !contains(github.event.issue.title, 'Бэкенд:') &&
-      !contains(github.event.issue.title, 'Фронт:') &&
-      !contains(github.event.issue.title, 'Тесты, генерация') &&
-      !contains(github.event.issue.body, 'Depends on') &&
-      !contains(github.event.issue.body, 'Blocked by')
+      !contains(join(github.event.issue.labels.*.name, ','), 'ready') &&
+      !startsWith(github.event.issue.title, 'Бэкенд:') &&
+      !startsWith(github.event.issue.title, 'Фронт:') &&
+      !startsWith(github.event.issue.title, 'Тесты, генерация') &&
+      !contains(format('{0}', github.event.issue.body), 'Depends on') &&
+      !contains(format('{0}', github.event.issue.body), 'Blocked by')
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
